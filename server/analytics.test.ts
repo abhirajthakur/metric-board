@@ -29,4 +29,22 @@ test('applies service/date filters and excludes negative cost from metrics', () 
   assert.equal(result.metrics.errorRate, 2);
   assert.equal(result.metrics.cost, 0);
   assert.deepEqual(result.daily.map((day) => day.date), ['2026-10-02']);
+  assert.deepEqual(result.range, {
+    from: '2026-10-02', to: '2026-10-02',
+    availableFrom: '2026-10-01', availableTo: '2026-10-02', recordCount: 1,
+  });
+});
+
+test('builds the service alert from whichever service has worsening data', () => {
+  const records = Array.from({ length: 10 }, (_, index) => row({
+    date: `2026-10-${String(index + 1).padStart(2, '0')}`,
+    service: 'queue-worker',
+    requests: 1000,
+    errors: index < 5 ? 1 : 4,
+    p95_ms: index < 5 ? 100 : 200,
+  }));
+  const result = buildUsageResponse(records, []);
+  assert.equal(result.alert?.service, 'queue-worker');
+  assert.equal(result.alert?.title, 'queue-worker is trending worse');
+  assert.match(result.alert?.message ?? '', /2026-10-06 to 2026-10-10/);
 });

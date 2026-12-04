@@ -11,7 +11,6 @@ export function normalizeRows(input: unknown): { records: UsageRecord[]; warning
   const valid: UsageRecord[] = [];
   let missingLatency = 0;
   let negativeCost = 0;
-  let unusualService = 0;
   let duplicates = 0;
   const seen = new Set<string>();
 
@@ -50,15 +49,34 @@ export function normalizeRows(input: unknown): { records: UsageRecord[]; warning
     seen.add(signature);
     if (record.p95_ms === null) missingLatency += 1;
     if (record.cost_usd < 0) negativeCost += 1;
-    if (record.service === 'Payments-API') unusualService += 1;
     valid.push(record);
   }
 
   valid.sort((a, b) => a.date.localeCompare(b.date) || a.service.localeCompare(b.service));
+  const labelsByFoldedName = new Map<string, Set<string>>();
+  const rowsByService = new Map<string, number>();
+  for (const record of valid) {
+    const foldedName = record.service.toLocaleLowerCase();
+    const labels = labelsByFoldedName.get(foldedName) ?? new Set<string>();
+    labels.add(record.service);
+    labelsByFoldedName.set(foldedName, labels);
+    rowsByService.set(record.service, (rowsByService.get(record.service) ?? 0) + 1);
+  }
+  const caseVariants = [...labelsByFoldedName.entries()].filter(([, labels]) => labels.size > 1);
+  const unusualServices = caseVariants.flatMap(([foldedName, labels]) => {
+    const canonical = labels.has(foldedName) ? foldedName : [...labels].sort()[0];
+    return [...labels].filter((label) => label !== canonical);
+  });
+  const unusualServiceCount = unusualServices.reduce((sum, service) => sum + (rowsByService.get(service) ?? 0), 0);
   if (duplicates) warnings.push({ kind: 'duplicate', message: 'Exact duplicate rows were removed from calculations.', count: duplicates });
   if (missingLatency) warnings.push({ kind: 'missing-latency', message: 'Some records have no p95 latency; those values are left out of latency averages.', count: missingLatency });
   if (negativeCost) warnings.push({ kind: 'negative-cost', message: 'Negative costs are excluded from cost totals.', count: negativeCost });
-  if (unusualService) warnings.push({ kind: 'unusual-service', message: 'Payments-API is kept as a separate service label because its identity is uncertain.', count: unusualService });
+  if (unusualServiceCount) warnings.push({
+    kind: 'unusual-service',
+    message: `Service labels that differ only by letter casing are kept separate (${unusualServices.join(', ')}).`,
+    count: unusualServiceCount,
+    services: unusualServices,
+  });
   return { records: valid, warnings };
 }
 

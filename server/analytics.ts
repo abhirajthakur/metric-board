@@ -1,4 +1,4 @@
-import type { DailyUsage, UsageRecord, UsageResponse } from './types.ts';
+import type { DailyUsage, ServiceAlert, UsageRecord, UsageResponse } from './types.ts';
 
 function mean(values: number[]): number | null {
   return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
@@ -18,6 +18,8 @@ export function buildUsageResponse(
   const errors = filtered.reduce((sum, record) => sum + record.errors, 0);
   const cost = filtered.reduce((sum, record) => sum + Math.max(0, record.cost_usd), 0);
   const p95Values = filtered.flatMap((record) => record.p95_ms === null ? [] : [record.p95_ms]);
+  const dates = filtered.map((record) => record.date).sort();
+  const availableDates = allRecords.map((record) => record.date).sort();
 
   const byDate = new Map<string, DailyUsage>();
   for (const record of filtered) {
@@ -28,10 +30,18 @@ export function buildUsageResponse(
     byDate.set(record.date, day);
   }
 
+  const alerts = buildServiceAlerts(allRecords);
   return {
     records: filtered,
     services: [...new Set(allRecords.map((record) => record.service))].sort((a, b) => a.localeCompare(b)),
     warnings,
+    range: {
+      from: filters.from ?? dates[0] ?? null,
+      to: filters.to ?? dates[dates.length - 1] ?? null,
+      availableFrom: availableDates[0] ?? null,
+      availableTo: availableDates[availableDates.length - 1] ?? null,
+      recordCount: filtered.length,
+    },
     metrics: {
       requests,
       errors,
@@ -40,27 +50,38 @@ export function buildUsageResponse(
       p95: mean(p95Values),
     },
     daily: [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)),
-    alert: buildSearchAlert(allRecords),
+    alert: alerts[0] ?? null,
+    alerts,
   };
 }
 
-function buildSearchAlert(records: UsageRecord[]): UsageResponse['alert'] {
-  const search = records.filter((record) => record.service === 'search').sort((a, b) => a.date.localeCompare(b.date));
-  if (search.length < 10) return null;
-  const baseline = search.slice(-10, -5);
-  const recent = search.slice(-5);
-  const oldErrorRate = mean(baseline.map((row) => (row.errors / row.requests) * 100));
-  const newErrorRate = mean(recent.map((row) => (row.errors / row.requests) * 100));
-  const oldLatency = mean(baseline.flatMap((row) => row.p95_ms === null ? [] : [row.p95_ms]));
-  const newLatency = mean(recent.flatMap((row) => row.p95_ms === null ? [] : [row.p95_ms]));
-  if (oldErrorRate === null || newErrorRate === null || oldLatency === null || newLatency === null) return null;
-  const errorChange = ((newErrorRate - oldErrorRate) / oldErrorRate) * 100;
-  const latencyChange = ((newLatency - oldLatency) / oldLatency) * 100;
-  if (errorChange < 25 && latencyChange < 25) return null;
-  return {
-    service: 'search',
-    message: `Search is worsening: error rate is up ${Math.round(errorChange)}% and p95 latency is up ${Math.round(latencyChange)}% over the latest five days vs. the prior five.`,
-    errorChange,
-    latencyChange,
-  };
+function buildServiceAlerts(records: UsageRecord[]): ServiceAlert[] {
+  const services = [...new Set(records.map((record) => record.service))];
+  return services.flatMap((service) => {
+    const rows = records.filter((record) => record.service === service).sort((a, b) => a.date.localeCompare(b.date));
+    if (rows.length < 10) return [];
+    const baseline = rows.slice(-10, -5);
+    const recent = rows.slice(-5);
+    const oldErrorRate = mean(baseline.map((row) => (row.errors / row.requests) * 100));
+    const newErrorRate = mean(recent.map((row) => (row.errors / row.requests) * 100));
+    const oldLatency = mean(baseline.flatMap((row) => row.p95_ms === null ? [] : [row.p95_ms]));
+    const newLatency = mean(recent.flatMap((row) => row.p95_ms === null ? [] : [row.p95_ms]));
+    if (oldErrorRate === null || newErrorRate === null || oldLatency === null || newLatency === null) return [];
+    const errorChange = oldErrorRate ? ((newErrorRate - oldErrorRate) / oldErrorRate) * 100 : 0;
+    const latencyChange = oldLatency ? ((newLatency - oldLatency) / oldLatency) * 100 : 0;
+    if (errorChange < 25 && latencyChange < 25) return [];
+    const changes = [
+      errorChange >= 25 ? `error rate rose ${Math.round(errorChange)}%` : '',
+      latencyChange >= 25 ? `p95 latency rose ${Math.round(latencyChange)}%` : '',
+    ].filter(Boolean);
+    const firstRecent = recent[0].date;
+    const lastRecent = recent[recent.length - 1].date;
+    return [{
+      service,
+      title: `${service} is trending worse`,
+      message: `${changes.join(' and ')} from ${firstRecent} to ${lastRecent}, compared with the five days before.`,
+      errorChange,
+      latencyChange,
+    }];
+  }).sort((a, b) => Math.max(b.errorChange, b.latencyChange) - Math.max(a.errorChange, a.latencyChange));
 }

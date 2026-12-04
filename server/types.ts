@@ -12,6 +12,7 @@ export interface DataWarning {
   kind: 'duplicate' | 'missing-latency' | 'negative-cost' | 'unusual-service';
   message: string;
   count: number;
+  services?: string[];
 }
 
 export interface DailyUsage {
@@ -21,10 +22,25 @@ export interface DailyUsage {
   cost: number;
 }
 
+export interface ServiceAlert {
+  service: string;
+  title: string;
+  message: string;
+  errorChange: number;
+  latencyChange: number;
+}
+
 export interface UsageResponse {
   records: UsageRecord[];
   services: string[];
   warnings: DataWarning[];
+  range: {
+    from: string | null;
+    to: string | null;
+    availableFrom: string | null;
+    availableTo: string | null;
+    recordCount: number;
+  };
   metrics: {
     requests: number;
     errors: number;
@@ -33,10 +49,6 @@ export interface UsageResponse {
     p95: number | null;
   };
   daily: DailyUsage[];
-  alert: {
-    service: string;
-    message: string;
-    errorChange: number;
-    latencyChange: number;
-  } | null;
+  alert: ServiceAlert | null;
+  alerts: ServiceAlert[];
 }

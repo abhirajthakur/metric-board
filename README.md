@@ -16,7 +16,7 @@ Open <http://localhost:5173>. `pnpm dev` starts the Express API on port 3001 and
 - Total requests, error rate, and cost for the selected period.
 - Daily request volume and a service breakdown.
 - Service and date range filters.
-- A notice when search errors and p95 latency are rising. It compares the latest five days with the five days before them.
+- A notice for the service with the strongest recent rise in error rate or p95 latency. It compares the latest five records with the five before them.
 
 ## Data handling
 
