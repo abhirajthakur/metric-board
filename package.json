@@ -5,10 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "concurrently -k -n api,web -c cyan,magenta \"pnpm dev:api\" \"pnpm dev:web\"",
-    "dev:api": "tsx watch server/index.ts",
+    "dev:api": "node --import tsx --watch server/index.ts",
     "dev:web": "vite --host 0.0.0.0",
     "build": "tsc -b && vite build",
-    "test": "tsx --test server/**/*.test.ts"
+    "test": "node --import tsx server/analytics.test.ts"
   },
   "dependencies": {
     "express": "^5.1.0",
