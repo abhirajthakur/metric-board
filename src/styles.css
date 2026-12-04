@@ -62,3 +62,7 @@ tbody td:not(:first-child){font-size:13px}
 .small-flag,.status{letter-spacing:.02em}
 button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid #a99aff;outline-offset:3px}
 @media(max-width:650px){.topbar-right{font-size:9px}.metric-label{font-size:9px}.metric-foot{font-size:10px}.metric-value{font-size:21px}.page-footer{font-size:11px;flex-direction:column;gap:8px}.data-notice summary{padding:10px 11px}.notice-details{padding-left:17px}.alert-banner p{font-size:14px}.table-panel{padding-left:12px;padding-right:12px}}
+.topbar-right{gap:14px;font-size:12px;white-space:nowrap}
+.topbar-label{color:#d0d8e4;font-size:12px;font-weight:600;letter-spacing:.07em}
+.table-count{color:#e0e7f0;font-size:13px;font-weight:600;letter-spacing:.1em}
+@media(max-width:650px){.topbar-right{align-items:flex-end;flex-direction:column;gap:3px;font-size:10px}.topbar-label{font-size:10px}.topbar-right .live-dot,.topbar-right .top-divider{display:none}.table-count{font-size:12px}}

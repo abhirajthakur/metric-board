@@ -116,7 +116,7 @@ export default function App() {
     <main className="page-shell">
       <header className="topbar">
         <a className="brand" href="#top" aria-label="Pulse home"><span className="brand-mark">p</span><span>pulse<span className="brand-dot">.</span></span></a>
-        <div className="topbar-right"><span className="live-dot" /> SERVICE OPERATIONS <span className="top-divider" /> USAGE DATA</div>
+        <div className="topbar-right"><span className="live-dot" /><span className="topbar-label">SERVICE OPERATIONS</span><span className="top-divider" /><span className="topbar-label">USAGE DATA</span></div>
       </header>
 
       <div className="content" id="top">
